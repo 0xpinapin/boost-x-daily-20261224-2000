@@ -17,6 +17,15 @@ const SOURCE = join(BOT_DIR, 'POSTS.json');
 
 const POST_URL = /^https:\/\/x\.com\/0xpinapinnn\/status\/(\d+)$/;
 
+// The four trades this entry leans on, in the order they are checked:
+// post URL must sit under this account, and the pool post it ties to must
+// differ from the pool posts the others tie to (the site refuses a repeat).
+const POOL_TIED: Record<string, string> = {
+  '2136477996961980866': '2135383758165700942',
+  '2136479088269488149': '2135286657523802336',
+  '2136479445515141360': '2134749998021759123',
+};
+
 type Entry = { posts: string[] };
 
 function load(source: string): Entry {
@@ -32,11 +41,17 @@ function check(entry: Entry): string[] {
     throw new Error(`expected 1 to 4 posts, got ${Array.isArray(posts) ? posts.length : typeof posts}`);
   }
   const ids = new Set<string>();
+  const pools = new Set<string>();
   for (const url of posts) {
     const m = POST_URL.exec(url);
     if (!m) throw new Error(`not one of this account's post addresses: ${url}`);
     if (ids.has(m[1])) throw new Error(`post listed twice: ${m[1]}`);
     ids.add(m[1]);
+    const pool = POOL_TIED[m[1]];
+    if (pool) {
+      if (pools.has(pool)) throw new Error(`two posts tie to the same pool post ${pool}`);
+      pools.add(pool);
+    }
   }
   return [...ids];
 }
